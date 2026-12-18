@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leitor – Biblioteca Duranki</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.min.js"></script>
+<style>
+  html, body { margin:0; height:100%; background:#26211c; color:#f1e8da; font-family:Georgia, serif; overflow:hidden; }
+  #topo { height:48px; display:flex; align-items:center; gap:8px; padding:0 16px; background:#1a1612; }
+  select { background:#2f2822; color:#fff; border:1px solid #7b3f1d; border-radius:6px; padding:5px; font:inherit; }
+  #topo span { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  button { background:#7b3f1d; color:#fff; border:0; border-radius:6px; padding:6px 14px; font:inherit; cursor:pointer; }
+  #palco { height:calc(100% - 48px); display:flex; align-items:center; justify-content:center; padding:4px; box-sizing:border-box; }
+  #livro { width:100%; height:100%; }
+  #marca div { position:fixed; background:rgba(255,226,0,.5); outline:2px solid #ff7a00; border-radius:3px; box-shadow:0 0 14px 4px rgba(255,140,0,.65); mix-blend-mode:multiply; pointer-events:none; z-index:25; }
+  #narrador { position:fixed; left:50%; transform:translateX(-50%); display:none; z-index:40; border:4px solid #ff7a00; border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,.6), 0 0 22px 6px rgba(255,140,0,.55); background:#fff; overflow:hidden; pointer-events:none; box-sizing:content-box; }
+  #narrador .img { position:absolute; inset:0; background-repeat:no-repeat; }
+  #narrador .h { position:absolute; background:rgba(255,226,0,.6); outline:2px solid #ff7a00; border-radius:3px; mix-blend-mode:multiply; }
+  #lente { position:fixed; box-sizing:border-box; border-radius:8px; border:3px solid #d9985f; box-shadow:0 6px 22px rgba(0,0,0,.55); background-color:#fff; background-repeat:no-repeat; background-origin:border-box; pointer-events:none; display:none; z-index:30; }
+  #status { position:absolute; inset:48px 0 0 0; display:flex; align-items:center; justify-content:center; text-align:center; padding:24px; pointer-events:none; }
+  #tradPainel { position:fixed; top:56px; right:0; bottom:0; width:min(430px,94vw); background:#1f1913; color:#f1e8da; border-left:3px solid #ff7a00; z-index:35; display:none; flex-direction:column; font-family:Georgia,serif; }
+  #tradPainel.on { display:flex; }
+  #tradPainel .tp-cab { display:flex; justify-content:space-between; align-items:center; padding:10px 14px; background:#14100c; }
+  #tradPainel .tp-corpo { padding:6px 14px 24px; overflow:auto; }
+  #tradPainel label { display:block; margin:10px 0 4px; font-size:.82rem; color:#c9b79c; }
+  #tradPainel select, #tradPainel input[type=text], #tradPainel input[type=password] { width:100%; padding:8px; border-radius:6px; border:1px solid #5b4632; background:#2b2218; color:#f1e8da; font:inherit; box-sizing:border-box; }
+  #tradPainel .lin { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:.9rem; color:#f1e8da; }
+  #tradPainel .lin input { width:auto; }
+  #tradPainel small { color:#c9b79c; display:block; margin-top:6px; line-height:1.35; }
+  #tradPainel button { background:#7b3f1d; color:#fff; border:0; border-radius:8px; padding:9px 14px; font:inherit; cursor:pointer; }
+  #tradPainel button:disabled { opacity:.5; cursor:wait; }
+  #tpTraduzir { width:100%; margin-top:14px; }
+  #tpStatus { color:#f0c987; min-height:1.2em; font-size:.88rem; margin:8px 0 0; }
+  #tpTexto h4 { margin:16px 0 4px; color:#f0c987; }
+  #tpTexto p { line-height:1.55; font-size:1.05rem; white-space:pre-wrap; margin:0; }
+  #narrador.texto { height:auto !important; width:min(860px,92vw) !important; background:#fff8d6; color:#2b2218; padding:16px 22px; font-size:clamp(1.15rem,2.4vw,1.6rem); line-height:1.4; font-family:Georgia,serif; box-sizing:border-box; }
+  #marcasPainel { position:fixed; top:56px; right:0; bottom:0; width:min(430px,94vw); background:#1f1913; color:#f1e8da; border-left:3px solid #ff7a00; z-index:35; display:none; flex-direction:column; font-family:Georgia,serif; }
+  #marcasPainel.on { display:flex; }
+  #marcasPainel .tp-cab { display:flex; justify-content:space-between; align-items:center; padding:10px 14px; background:#14100c; }
+  #marcasPainel .tp-corpo { padding:6px 14px 24px; overflow:auto; }
+  #marcasPainel label { display:block; margin:10px 0 4px; font-size:.82rem; color:#c9b79c; }
+  #marcasPainel select, #marcasPainel input[type=text], #marcasPainel input[type=number] { width:100%; padding:8px; border-radius:6px; border:1px solid #5b4632; background:#2b2218; color:#f1e8da; font:inherit; box-sizing:border-box; }
+  #marcasPainel .lin { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:.9rem; color:#f1e8da; }
+  #marcasPainel .lin input { width:auto; }
+  #marcasPainel small { color:#c9b79c; display:block; margin-top:6px; line-height:1.35; }
+  #marcasPainel button { background:#7b3f1d; color:#fff; border:0; border-radius:8px; padding:9px 14px; font:inherit; cursor:pointer; }
+  #marcasPainel button:disabled { opacity:.5; cursor:wait; }
+  #marcasPainel a { color:#f0c987; }
+  #abPainel { position:fixed; top:56px; right:0; bottom:0; width:min(430px,94vw); background:#1f1913; color:#f1e8da; border-left:3px solid #ff7a00; z-index:35; display:none; flex-direction:column; font-family:Georgia,serif; }
+  #abPainel.on { display:flex; }
+  #abPainel .tp-cab { display:flex; justify-content:space-between; align-items:center; padding:10px 14px; background:#14100c; }
+  #abPainel .tp-corpo { padding:6px 14px 24px; overflow:auto; }
+  #abPainel label { display:block; margin:10px 0 4px; font-size:.82rem; color:#c9b79c; }
+  #abPainel select, #abPainel input[type=text], #abPainel input[type=number] { width:100%; padding:8px; border-radius:6px; border:1px solid #5b4632; background:#2b2218; color:#f1e8da; font:inherit; box-sizing:border-box; }
+  #abPainel .lin { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:.9rem; color:#f1e8da; }
+  #abPainel .lin input { width:auto; }
+  #abPainel small { color:#c9b79c; display:block; margin-top:6px; line-height:1.35; }
+  #abPainel button { background:#7b3f1d; color:#fff; border:0; border-radius:8px; padding:9px 14px; font:inherit; cursor:pointer; }
+  #abPainel button:disabled { opacity:.5; cursor:wait; }
+  #abPainel a { color:#f0c987; }
+
+  .mp-item { display:flex; align-items:flex-start; gap:8px; margin-top:10px; padding:8px; background:#2b2218; border-radius:8px; }
+  .mp-cor { width:14px; height:14px; border-radius:50%; flex:none; margin-top:4px; }
+  .mp-t { flex:1; font-size:.92rem; line-height:1.35; }
+  #marcasPainel .mp-item button { padding:4px 9px; }
+  #abPainel .barra { height:8px; background:#3b3128; border-radius:4px; margin-top:12px; overflow:hidden; }
+  #abPainel .barra i { display:block; height:100%; width:0; background:#ff7a00; transition:width .3s; }
+  #abStatus { color:#f0c987; min-height:1.2em; font-size:.9rem; margin:8px 0 0; }
+  #marcasUsuario, #previaMarca { position:fixed; inset:0; pointer-events:none; z-index:24; }
+  #capaMarcar { position:fixed; display:none; z-index:33; cursor:text; touch-action:none; }
+  #barraMarcas { position:fixed; top:64px; left:50%; transform:translateX(-50%); display:none; gap:8px; align-items:center; background:#14100c; border:2px solid #ff7a00; border-radius:30px; padding:6px 12px; z-index:36; color:#f1e8da; font-family:Georgia,serif; box-shadow:0 6px 20px rgba(0,0,0,.6); }
+  #barraMarcas .cor { width:26px; height:26px; border-radius:50%; border:2px solid #fff; cursor:pointer; padding:0; }
+  #barraMarcas .cor.on { outline:3px solid #ff7a00; }
+  #barraMarcas button.f { background:#7b3f1d; color:#fff; border:0; border-radius:16px; padding:5px 12px; cursor:pointer; font:inherit; }
+  #barraMarcas button.f.on { background:#ff7a00; }
+</style>
+</head>
+<body>
+<div id="topo">
+  <button id="ant">◀</button>
+  <span id="titulo">Carregando…</span>
+  <button id="marcarBtn" title="Marca-texto: arraste sobre o texto para marcar">✏️</button>
+<button id="marcasBtn" title="Minhas marcações">📑</button>
+<button id="abBtn" title="Gerar audiobook (MP3/MP4)">🎧</button>
+<button id="tradBtn" title="Tradutor de idiomas">🌐</button>
+<button id="audioBtn" title="Ler em voz alta">🔊</button>
+<button id="stopBtn" title="Parar leitura" style="display:none">⏹</button>
+<select id="vozSel" title="Escolher a voz do narrador" style="max-width:200px"></select>
+<select id="velSel" title="Velocidade da voz"><option value="0.8">0,8×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option></select>
+<button id="lupaBtn" title="Lupa (a roda do mouse muda o zoom)">🔍</button>
+  <small id="pag"></small>
+  <button id="prox">▶</button>
+</div>
+<div id="palco"><div id="livro"></div></div>
+<div id="status">Preparando páginas…</div>
+<div id="tradPainel">
+  <div class="tp-cab"><strong>🌐 Tradutor de idiomas</strong><button id="tpFechar" title="Fechar">✕</button></div>
+  <div class="tp-corpo">
+    <label>Idioma do livro</label>
+    <select id="tpOrigem"></select>
+    <small id="tpDetectado"></small>
+    <label>Traduzir para</label>
+    <select id="tpDestino"></select>
+    <label>Motor de tradução</label>
+    <select id="tpMotor">
+      <option value="navegador">Navegador (Chrome, offline)</option>
+      <option value="mymemory">MyMemory (grátis, com limite)</option>
+      <option value="libre">LibreTranslate (servidor próprio)</option>
+    </select>
+    <small id="tpDica"></small>
+    <div id="tpMy" style="display:none"><label>E-mail (opcional — aumenta o limite diário)</label><input type="text" id="tpEmail" autocomplete="email"></div>
+    <div id="tpLibre" style="display:none">
+      <label>Endereço do servidor</label><input type="text" id="tpUrl" placeholder="http://localhost:5000">
+      <label>Chave de API (se o servidor exigir)</label><input type="password" id="tpChave">
+    </div>
+    <div class="lin"><input type="checkbox" id="tpAuto"><span>Traduzir ao virar a página</span></div>
+    <div class="lin"><input type="checkbox" id="tpNarrar"><span>Narrar a tradução (voz do idioma de destino)</span></div>
+    <button id="tpTraduzir">Traduzir as páginas abertas</button>
+    <p id="tpStatus"></p>
+    <div id="tpTexto"></div>
+  </div>
+</div>
+<div id="marcasPainel">
+  <div class="tp-cab"><strong>📑 Minhas marcações</strong><button id="mpFechar" title="Fechar">✕</button></div>
+  <div class="tp-corpo">
+    <div class="lin"><input type="checkbox" id="mpNarracao"><span>Marcar o que o narrador ler</span></div>
+    <small>Os trechos lidos em voz alta ficam marcados em laranja, para você saber até onde já ouviu. Para marcar por conta própria, use o botão ✏️ e arraste sobre o texto.</small>
+    <div style="display:flex;gap:8px;margin-top:12px"><button id="mpExportar" style="flex:1">Exportar (.txt)</button><button id="mpLimparNarradas" style="flex:1">Limpar narradas</button></div>
+    <div id="mpLista"></div>
+  </div>
+</div>
+<div id="marcasUsuario"></div><div id="previaMarca"></div><div id="capaMarcar"></div>
+<div id="barraMarcas">
+  <button class="cor" data-cor="amarelo" style="background:#ffe600" title="Amarelo"></button>
+  <button class="cor" data-cor="verde" style="background:#5ae65a" title="Verde"></button>
+  <button class="cor" data-cor="rosa" style="background:#ff6ec8" title="Rosa"></button>
+  <button class="cor" data-cor="azul" style="background:#50c8ff" title="Azul"></button>
+  <button class="f" id="bmBorracha" title="Clique numa marcação para apagar">🧽 Apagar</button>
+  <button class="f" id="bmAnt" title="Página anterior">◀</button>
+  <button class="f" id="bmProx" title="Próxima página">▶</button>
+  <button class="f" id="bmOk">Concluir</button>
+</div>
+<div id="abPainel">
+  <div class="tp-cab"><strong>🎧 Gerar audiobook</strong><button id="abFechar" title="Fechar">✕</button></div>
+  <div class="tp-corpo">
+    <small id="abCap"></small>
+    <label>Formato</label>
+    <select id="abFormato">
+      <option value="mp4">MP4 — vídeo com a capa do PDF</option>
+      <option value="mp3">MP3 — só áudio (com a capa)</option>
+      <option value="wav">WAV — sem compressão</option>
+    </select>
+    <label>Velocidade da voz</label>
+    <select id="abVel"><option value="0.8">0,8×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option></select>
+    <label>Páginas (de / até)</label>
+    <div style="display:flex;gap:8px"><input type="number" id="abDe" min="1" value="1"><input type="number" id="abAte" min="1"></div>
+    <div class="lin"><span>Idioma da narração:</span><b id="abIdioma"></b></div>
+    <small>Para narrar uma tradução, marque “Narrar a tradução” no painel 🌐 antes de gerar.</small>
+    <button id="abGerar" style="width:100%;margin-top:14px">Gerar audiobook</button>
+    <button id="abCancelar" style="width:100%;margin-top:8px;display:none">Cancelar</button>
+    <div class="barra"><i id="abBarra"></i></div>
+    <p id="abStatus"></p>
+    <div id="abResultado"></div>
+  </div>
+</div>
+<div id="lente"></div>
+<div id="marca"></div>
+<div id="narrador"></div>
+
+<script>
+const id = new URLSearchParams(location.search).get('id');
+const status = document.getElementById('status');
+let pf = null;
+
+async function iniciar() {
+  if (!window.pdfjsLib || !window.St) {
+    status.textContent = 'Não foi possível carregar o leitor. Verifique sua conexão com a internet (as bibliotecas de leitura são carregadas online).';
+    return;
+  }
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+  const resp = await fetch('/api/livros');
+  if (resp.status === 401) { location.href = '/'; return; }
+  const livros = await resp.json();
+  const info = livros.find(l => String(l.id) === id);
+  document.getElementById('titulo').textContent = info ? info.titulo : 'Livro';
+  document.title = (info ? info.titulo : 'Livro') + ' – Biblioteca Duranki';
+
+  const pdf = await pdfjsLib.getDocument('/pdf/' + id).promise;
+  const imagens = [];
+  let w = 0, h = 0;
+  for (let n = 1; n <= pdf.numPages; n++) {
+    status.textContent = `Preparando páginas… ${n}/${pdf.numPages}`;
+    const page = await pdf.getPage(n);
+    const vp = page.getViewport({ scale: Math.min(2, 1400 / (await pdf.getPage(1)).getViewport({ scale: 1 }).width) });
+    await extrairTexto(page, vp);
+    const c = document.createElement('canvas');
+    c.width = vp.width; c.height = vp.height;
+    await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    imagens.push(c.toDataURL('image/jpeg', 0.85));
+    if (n === 1) { w = vp.width; h = vp.height; }
+  }
+  status.style.display = 'none';
+
+  pf = new St.PageFlip(document.getElementById('livro'), {
+    width: Math.round(w), height: Math.round(h),
+    size: 'stretch', minWidth: 280, maxWidth: 2400, minHeight: 380, maxHeight: 3200,
+    showCover: true, maxShadowOpacity: 0.5, mobileScrollSupport: false
+  });
+  pf.loadFromImages(imagens);
+  // Retoma de onde o usuário parou da última vez
+  if (info && info.pagina > 0 && info.pagina < imagens.length) {
+    pf.turnToPage(info.pagina);
+    status.style.display = 'flex'; status.textContent = 'Continuando da página ' + (info.pagina + 1) + '…';
+    setTimeout(() => { status.style.display = 'none'; }, 1600);
+  }
+  let salvarT = null;
+  const salvarPosicao = () => {
+    fetch('/api/progresso/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+      body: JSON.stringify({ pagina: pf.getCurrentPageIndex(), total: pf.getPageCount() }) }).catch(() => {});
+  };
+  pf.on('flip', () => { clearTimeout(salvarT); salvarT = setTimeout(salvarPosicao, 400); });
+  addEventListener('pagehide', salvarPosicao);
+  paginas = imagens; estadoFlip = 'read'; aoCarregarLivro(id); aoCarregarMarcas(id); setModoMarcar(false);
+  pf.on('changeState', e => { estadoFlip = e.data; if (estadoFlip !== 'read') { esconderLente(); limparMarcasTela(); } else { posicionarDestaque(); aoVirarPagina(); desenharMarcas(); if (modoMarcar) posCapaMarcar(); } });
+  const pag = document.getElementById('pag');
+  const atualiza = () => pag.textContent = `${pf.getCurrentPageIndex() + 1} / ${pf.getPageCount()}`;
+  pf.on('flip', atualiza); atualiza();
+  document.getElementById('ant').onclick = () => pf.flipPrev();
+  document.getElementById('prox').onclick = () => pf.flipNext();
+  addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') pf.flipPrev();
+    if (e.key === 'ArrowRight') pf.flipNext();
+  });
+}
+
+/* ---------- Lupa (aparece ao passar o mouse sobre o livro) ---------- */
+let paginas = [], lupaOn = true, zoomLupa = 2.5, estadoFlip = 'read', paginaLente = -1;
+const lente = document.getElementById('lente');
+const contLupa = document.getElementById('livro');
+function esconderLente() { lente.style.display = 'none'; paginaLente = -1; }
+function paginaSob(px, py) {
+  if (!pf) return null;
+  const r = pf.getBoundsRect(), land = pf.getOrientation() === 'landscape';
+  const pw = r.pageWidth || (land ? r.width / 2 : r.width), ph = r.height;
+  const x = px - r.left, y = py - r.top;
+  if (x < 0 || y < 0 || x > r.width || y > ph) return null;
+  const idx = pf.getCurrentPageIndex(), total = pf.getPageCount();
+  let pagina, xi;
+  if (!land) { pagina = idx; xi = x; }
+  else if (x >= pw) { pagina = idx === 0 ? 0 : idx + 1; xi = x - pw; }
+  else { if (idx === 0) return null; pagina = idx; xi = x; }
+  if (pagina >= total) return null;
+  return { pagina, xi, yi: y, pw, ph, bx: x, by: y, W: r.width, H: ph };
+}
+function moverLente(e) {
+  if (!lupaOn || !pf || estadoFlip !== 'read' || e.pointerType === 'touch') return esconderLente();
+  const cv = contLupa.querySelector('canvas');
+  if (!cv) return esconderLente();
+  const cr = cv.getBoundingClientRect();
+  const s = paginaSob(e.clientX - cr.left, e.clientY - cr.top);
+  if (!s || !paginas[s.pagina]) return esconderLente();
+  const z = zoomLupa;
+  const Wl = Math.max(320, Math.min(600, s.pw * 0.7)), Hl = 180;
+  // Retângulo centrado no cursor, cortado nas bordas da página (assim chega até o final dela).
+  const L = Math.max(s.xi - Wl / 2, 0), Rr = Math.min(s.xi + Wl / 2, s.pw);
+  const T = Math.max(s.yi - Hl / 2, 0), B = Math.min(s.yi + Hl / 2, s.ph);
+  // Não encosta nos cantos onde se vira a página.
+  const D = Math.hypot(s.pw, s.ph) / 5, ox = s.bx - s.xi;
+  const x1 = ox + L, x2 = ox + Rr;
+  for (const [cx, cy] of [[0, 0], [s.W, 0], [0, s.H], [s.W, s.H]]) {
+    const nx = Math.max(x1, Math.min(cx, x2)), ny = Math.max(T, Math.min(cy, B));
+    if (Math.hypot(nx - cx, ny - cy) < D) return esconderLente();
+  }
+  if (paginaLente !== s.pagina) { lente.style.backgroundImage = 'url(' + paginas[s.pagina] + ')'; paginaLente = s.pagina; }
+  lente.style.width = (Rr - L) + 'px';
+  lente.style.height = (B - T) + 'px';
+  lente.style.backgroundSize = (s.pw * z) + 'px ' + (s.ph * z) + 'px';
+  lente.style.backgroundPosition = (s.xi * (1 - z) - L) + 'px ' + (s.yi * (1 - z) - T) + 'px';
+  lente.style.left = (e.clientX - (s.xi - L)) + 'px';
+  lente.style.top = (e.clientY - (s.yi - T)) + 'px';
+  lente.style.display = 'block';
+}
+contLupa.addEventListener('pointermove', moverLente);
+contLupa.addEventListener('pointerleave', esconderLente);
+contLupa.addEventListener('wheel', e => {
+  if (!lupaOn) return;
+  e.preventDefault();
+  zoomLupa = Math.max(1.5, Math.min(5, zoomLupa + (e.deltaY < 0 ? 0.25 : -0.25)));
+  moverLente(e);
+}, { passive: false });
+document.getElementById('lupaBtn').onclick = () => {
+  lupaOn = !lupaOn;
+  document.getElementById('lupaBtn').style.opacity = lupaOn ? 1 : 0.4;
+  if (!lupaOn) esconderLente();
+};
+
+
+/* ---------- Leitura em voz alta (audio) com zoom e destaque ---------- */
+let textos = [], layouts = [], falando = false, pausado = false, geracao = 0, velocidade = 1, destaque = null, narrPag = -1;
+const audioBtn = document.getElementById('audioBtn'), stopBtn = document.getElementById('stopBtn'), velSel = document.getElementById('velSel');
+const marcaEl = document.getElementById('marca'), narradorEl = document.getElementById('narrador');
+
+// Extrai o texto da página e a posição de cada trecho (em pixels da imagem da página).
+async function extrairTexto(page, vp) {
+  try {
+    const tc = await page.getTextContent();
+    let t = ''; const itens = [];
+    for (const it of tc.items) {
+      if (typeof it.str !== 'string') continue;
+      const s = it.str.replace(/\s+/g, ' ');
+      if (!s.trim()) { if (s && !t.endsWith(' ')) t += ' '; continue; }
+      const tx = pdfjsLib.Util.transform(vp.transform, it.transform);
+      const fh = Math.hypot(tx[2], tx[3]);
+      if (t && !t.endsWith(' ')) t += ' ';
+      const ini = t.length; t += s;
+      itens.push({ ini, fim: t.length, x: tx[4], y: tx[5] - fh * 0.82, w: it.width * vp.scale, h: fh * 1.1 });
+    }
+    textos.push(t); layouts.push({ w: vp.width, h: vp.height, itens });
+  } catch (e) { textos.push(''); layouts.push({ w: vp.width, h: vp.height, itens: [] }); }
+}
+function pedacos(t) {
+  const out = []; let ini = 0, fim = 0, buf = '', m;
+  const re = /[^.!?;:]+[.!?;:]?/g;
+  while ((m = re.exec(t))) {
+    if ((buf + m[0]).length > 120 && buf.trim()) { out.push({ txt: buf.trim(), ini, fim }); buf = ''; }
+    if (!buf) ini = m.index;
+    buf += m[0]; fim = m.index + m[0].length;
+  }
+  if (buf.trim()) out.push({ txt: buf.trim(), ini, fim });
+  return out;
+}
+function retangulosChunk(n, ini, fim) {
+  const lay = layouts[n]; if (!lay) return [];
+  const rs = [];
+  for (const it of lay.itens) {
+    if (it.fim <= ini || it.ini >= fim) continue;
+    const len = Math.max(1, it.fim - it.ini);
+    const a = (Math.max(ini, it.ini) - it.ini) / len, b = (Math.min(fim, it.fim) - it.ini) / len;
+    rs.push({ x: it.x + it.w * a - 2, y: it.y - 1, w: Math.max(4, it.w * (b - a) + 4), h: it.h + 2 });
+  }
+  return rs;
+}
+function geometriaPagina(n) {
+  if (!pf) return null;
+  const cv = contLupa.querySelector('canvas'); if (!cv) return null;
+  const cr = cv.getBoundingClientRect(), r = pf.getBoundsRect();
+  const land = pf.getOrientation() === 'landscape';
+  const pw = r.pageWidth || (land ? r.width / 2 : r.width);
+  const idx = pf.getCurrentPageIndex();
+  let off;
+  if (!land) { if (n !== idx) return null; off = 0; }
+  else if (idx === 0) { if (n !== 0) return null; off = pw; }
+  else if (n === idx) off = 0;
+  else if (n === idx + 1) off = pw;
+  else return null;
+  return { left: cr.left + r.left + off, top: cr.top + r.top, pw };
+}
+// Painel com o trecho lido, bem ampliado e destacado.
+function desenharZoom() {
+  const d = destaque, rs = d.rects, pad = 14;
+  const x1 = Math.min(...rs.map(r => r.x)) - pad, y1 = Math.min(...rs.map(r => r.y)) - pad;
+  const x2 = Math.max(...rs.map(r => r.x + r.w)) + pad, y2 = Math.max(...rs.map(r => r.y + r.h)) + pad;
+  const bw = x2 - x1, bh = y2 - y1;
+  const maxW = Math.min(innerWidth * 0.92, 860), maxH = Math.min(innerHeight * 0.32, 280);
+  const zz = Math.min(maxW / bw, maxH / bh, 3.5);
+  const Pw = Math.max(160, bw * zz), Ph = Math.max(60, bh * zz);
+  const ox = (Pw - bw * zz) / 2, oy = (Ph - bh * zz) / 2;
+  narradorEl.classList.remove('texto');
+  narradorEl.style.width = Pw + 'px'; narradorEl.style.height = Ph + 'px';
+  narradorEl.innerHTML = '<div class="img"></div>';
+  const img = narradorEl.firstChild;
+  img.style.backgroundImage = 'url(' + paginas[d.pagina] + ')';
+  img.style.backgroundSize = (d.lay.w * zz) + 'px ' + (d.lay.h * zz) + 'px';
+  img.style.backgroundPosition = (ox - x1 * zz) + 'px ' + (oy - y1 * zz) + 'px';
+  for (const r of rs) {
+    const h = document.createElement('div'); h.className = 'h';
+    h.style.left = (ox + (r.x - x1) * zz) + 'px'; h.style.top = (oy + (r.y - y1) * zz) + 'px';
+    h.style.width = (r.w * zz) + 'px'; h.style.height = (r.h * zz) + 'px';
+    narradorEl.appendChild(h);
+  }
+}
+function posicionarDestaque() {
+  if (modoTexto && falando) { marcaEl.innerHTML = ''; return; }
+  marcaEl.innerHTML = '';
+  if (!destaque || !falando) { narradorEl.style.display = 'none'; return; }
+  narradorEl.style.display = 'block';
+  let baixo = true;
+  const g = geometriaPagina(destaque.pagina);
+  if (g && estadoFlip === 'read') {
+    const k = g.pw / destaque.lay.w; let ymed = 0;
+    for (const r of destaque.rects) {
+      const el = document.createElement('div');
+      el.style.left = (g.left + r.x * k) + 'px'; el.style.top = (g.top + r.y * k) + 'px';
+      el.style.width = (r.w * k) + 'px'; el.style.height = (r.h * k) + 'px';
+      marcaEl.appendChild(el); ymed += g.top + (r.y + r.h / 2) * k;
+    }
+    baixo = (ymed / destaque.rects.length) < innerHeight * 0.5;   // texto em cima -> painel embaixo (e vice-versa)
+  }
+  narradorEl.style.top = baixo ? 'auto' : '64px';
+  narradorEl.style.bottom = baixo ? 'calc(env(safe-area-inset-bottom, 0px) + 16px)' : 'auto';
+}
+function mostrarDestaque(n, ini, fim) {
+  const lay = layouts[n], rs = retangulosChunk(n, ini, fim);
+  if (!lay || !rs.length || !paginas[n]) { destaque = null; return posicionarDestaque(); }
+  destaque = { pagina: n, rects: rs, lay };
+  desenharZoom(); posicionarDestaque();
+}
+addEventListener('resize', () => setTimeout(() => { if (destaque && falando) { desenharZoom(); posicionarDestaque(); } }, 300));
+
+function escolherVoz(lang) {
+  const vs = speechSynthesis.getVoices();
+  const alvo = (lang || 'pt-BR').toLowerCase().replace('_', '-'), base = alvo.split('-')[0];
+  const norm = v => (v.lang || '').toLowerCase().replace('_', '-');
+  if (base !== 'pt') return vs.find(v => norm(v) === alvo) || vs.find(v => norm(v).startsWith(base)) || null;
+  let salva = null;
+  try { salva = localStorage.getItem('duranki_voz'); } catch (e) {}
+  return (salva && vs.find(v => v.name === salva)) || vs.find(v => v.lang === 'pt-BR') || vs.find(v => norm(v).startsWith('pt')) || null;
+}
+const vozSel = document.getElementById('vozSel');
+function preencherVozes() {
+  if (!('speechSynthesis' in window)) return;
+  const pt = speechSynthesis.getVoices().filter(v => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('pt'))
+    .sort((a, b) => (b.lang === 'pt-BR') - (a.lang === 'pt-BR') || a.name.localeCompare(b.name));
+  const atual = escolherVoz();
+  vozSel.innerHTML = pt.length
+    ? pt.map(v => '<option value="' + v.name.replace(/"/g, '&quot;') + '">' + v.name.replace(/</g, '&lt;') + ' (' + v.lang + ')</option>').join('')
+    : '<option value="">Voz padrão do aparelho</option>';
+  if (atual && pt.includes(atual)) vozSel.value = atual.name;
+}
+vozSel.onchange = () => {
+  try { localStorage.setItem('duranki_voz', vozSel.value); } catch (e) {}
+  if (!falando && 'speechSynthesis' in window) {   // amostra rápida da voz escolhida
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance('Olá! Esta é a voz escolhida para narrar o seu livro.');
+    u.lang = 'pt-BR'; u.rate = velocidade;
+    const v = escolherVoz(); if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  }
+};
+if ('speechSynthesis' in window) { preencherVozes(); speechSynthesis.onvoiceschanged = preencherVozes; }
+function paginasVisiveis() {
+  const idx = pf.getCurrentPageIndex(), land = pf.getOrientation() === 'landscape';
+  return land ? (idx === 0 ? [0] : [idx, idx + 1]) : [idx];
+}
+function estadoAudio() {
+  audioBtn.textContent = !falando ? '🔊' : (pausado ? '▶' : '⏸');
+  audioBtn.title = !falando ? 'Ler em voz alta' : (pausado ? 'Continuar leitura' : 'Pausar leitura');
+  stopBtn.style.display = falando ? '' : 'none';
+}
+function pararAudio() {
+  geracao++; falando = false; pausado = false; destaque = null; modoTexto = false;
+  try { speechSynthesis.cancel(); } catch (e) {}
+  estadoAudio(); posicionarDestaque();
+}
+async function lerPagina(n, minha) {
+  if (minha !== geracao) return;
+  if (n >= textos.length) return pararAudio();
+  let texto = textos[n] || '', lang = langFalaOriginal(), traduzido = false;
+  if (cfgTrad.narrar) {
+    try {
+      tpStatus('Traduzindo a página ' + (n + 1) + ' para narrar…');
+      texto = await traduzirPagina(n); lang = bcp(cfgTrad.destino); traduzido = true; tpStatus('');
+    } catch (e) { tpStatus('⚠ ' + e.message); alert('Não foi possível traduzir para narrar: ' + e.message); pararAudio(); return; }
+    if (minha !== geracao) return;
+  }
+  modoTexto = traduzido;
+  const ps = pedacos(texto); let i = 0;
+  const prox = () => {
+    if (minha !== geracao) return;
+    if (i >= ps.length) return avancar(n, minha);
+    const c = ps[i++];
+    if (traduzido) mostrarTextoNarrador(c.txt); else { mostrarDestaque(n, c.ini, c.fim); if (marcarNarracao) marcarNarrado(n, c.ini, c.fim); }
+    const u = new SpeechSynthesisUtterance(c.txt);
+    u.lang = lang; u.rate = velocidade;
+    const v = escolherVoz(lang); if (v) u.voice = v;
+    u.onend = prox;
+    u.onerror = () => { if (minha === geracao) prox(); };
+    speechSynthesis.speak(u);
+  };
+  prox();
+}
+function avancar(n, minha) {
+  if (minha !== geracao) return;
+  const nx = n + 1;
+  if (nx >= textos.length) return pararAudio();
+  if (!paginasVisiveis().includes(nx)) pf.flip(nx);
+  lerPagina(nx, minha);
+}
+audioBtn.onclick = () => {
+  if (!('speechSynthesis' in window)) { alert('Este navegador não suporta leitura em voz alta.'); return; }
+  if (!pf || !textos.length) return;
+  if (!falando) {
+    if (textos.every(t => !t.trim())) { alert('Este PDF não tem texto selecionável (parece escaneado), então não dá para ler em voz alta.'); return; }
+    geracao++; speechSynthesis.cancel();
+    falando = true; pausado = false; estadoAudio();
+    lerPagina(paginasVisiveis()[0], geracao);
+  } else if (!pausado) { speechSynthesis.pause(); pausado = true; estadoAudio(); }
+  else { speechSynthesis.resume(); pausado = false; estadoAudio(); }
+};
+stopBtn.onclick = pararAudio;
+velSel.onchange = () => { velocidade = parseFloat(velSel.value); };
+addEventListener('pagehide', () => { try { speechSynthesis.cancel(); } catch (e) {} });
+
+/* ---------- Tradutor de idiomas ---------- */
+const _el = id => document.getElementById(id);
+const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const IDIOMAS = { pt: 'Português', en: 'Inglês', es: 'Espanhol', fr: 'Francês', de: 'Alemão', it: 'Italiano', ru: 'Russo', ja: 'Japonês', zh: 'Chinês', ar: 'Árabe' };
+const BCP = { pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', ru: 'ru-RU', ja: 'ja-JP', zh: 'zh-CN', ar: 'ar-SA' };
+const bcp = c => BCP[c] || c;
+let cfgTrad = { destino: 'pt', origem: 'auto', motor: ('Translator' in self) ? 'navegador' : 'mymemory', email: '', url: '', chave: '', auto: false, narrar: false };
+try { Object.assign(cfgTrad, JSON.parse(localStorage.getItem('duranki_trad') || '{}')); } catch (e) {}
+const salvarCfgTrad = () => { try { localStorage.setItem('duranki_trad', JSON.stringify(cfgTrad)); } catch (e) {} };
+const tpStatus = t => { _el('tpStatus').textContent = t || ''; };
+let modoTexto = false, livroAtual = null, idiomaLivro = null, tradCache = new Map(), traduzindo = false, pendente = false;
+const tradutoresNav = new Map();
+
+/* --- detecção do idioma do livro --- */
+const STOP = {
+  en: 'the and of to in is that it was for with as his he on by be at this had not are but from or have they which you were her all she there would their we him been has when who will'.split(' '),
+  pt: 'de que e o a do da em um para com não uma os no se na por mais as dos como mas foi ao ele das tem seu sua ou ser quando muito há nos já está eu também só pelo pela até isso ela entre era depois sem mesmo aos ter seus quem nas me esse eles estão você tinha foram essa num nem suas meu minha têm numa'.split(' '),
+  es: 'de la que el en y a los se del las un por con no una su para es al lo como más pero sus le ya o este sí porque esta entre cuando muy sin sobre también me hasta hay donde quien desde todo nos durante todos uno les ni contra otros ese eso ante ellos e esto antes algunos qué unos yo otro otras otra él tanto esa estos mucho nada muchos cual poco ella estar estas algunas algo'.split(' '),
+  fr: 'de la le et les des en un du une que est pour qui dans a par plus pas au sur ne se ce il sont avec son mais ou comme nous cette aux leur ses été fait être elle tout si bien sans peut aussi ont deux entre où même ces autres encore'.split(' '),
+  de: 'der die und in den von zu das mit sich des auf für ist im dem nicht ein eine als auch es an werden aus er hat dass sie nach wird bei einer um am sind noch wie einem über einen so zum war haben nur oder aber vor zur bis mehr durch man sein wurde sei'.split(' '),
+  it: 'di che e la il un a per in è con non una del le si da come più ma lo al gli nel dei della sono ha anche loro suo alla questo tutto essere nella delle fra tra quando molto già sua ci ancora stato dove dopo'.split(' ')
+};
+function detectarHeuristica(t) {
+  const palavras = t.toLowerCase().match(/[a-zà-ÿ]+/g) || [];
+  if (palavras.length < 20) return null;
+  let melhor = null, pontos = 0;
+  for (const [l, lista] of Object.entries(STOP)) {
+    const s = new Set(lista); let c = 0;
+    for (const w of palavras) if (s.has(w)) c++;
+    if (c > pontos) { pontos = c; melhor = l; }
+  }
+  return pontos / palavras.length > 0.08 ? melhor : null;
+}
+async function detectarIdioma(t) {
+  t = (t || '').slice(0, 4000);
+  if (!t.trim()) return null;
+  if ('LanguageDetector' in self) {
+    try {
+      const d = await LanguageDetector.create(), r = await d.detect(t);
+      if (r && r[0] && r[0].confidence > 0.5) return r[0].detectedLanguage.split('-')[0];
+    } catch (e) {}
+  }
+  const n = re => (t.match(re) || []).length, len = t.length;
+  if (n(/[\u0400-\u04FF]/g) / len > 0.3) return 'ru';
+  if (n(/[\u3040-\u30FF]/g) / len > 0.1) return 'ja';
+  if (n(/[\u4E00-\u9FFF]/g) / len > 0.3) return 'zh';
+  if (n(/[\u0600-\u06FF]/g) / len > 0.3) return 'ar';
+  return detectarHeuristica(t);
+}
+const origemEfetiva = () => cfgTrad.origem !== 'auto' ? cfgTrad.origem : idiomaLivro;
+const langFalaOriginal = () => bcp(origemEfetiva() || 'pt');
+
+/* --- motores --- */
+function dividirTexto(t, max) {
+  const out = []; let buf = '';
+  for (const m of (t.match(/[^.!?;:]+[.!?;:]?\s*/g) || [t])) {
+    if (buf && (buf + m).length > max) { out.push(buf.trim()); buf = ''; }
+    let resto = m;
+    while (resto.length > max) { out.push(resto.slice(0, max).trim()); resto = resto.slice(max); }
+    buf += resto;
+  }
+  if (buf.trim()) out.push(buf.trim());
+  return out.filter(Boolean);
+}
+async function traduzirNavegador(txt, de, para) {
+  if (!('Translator' in self)) throw new Error('Este navegador não tem tradutor embutido (use o Chrome 138 ou mais novo, no computador). Escolha outro motor no painel.');
+  const k = de + '>' + para;
+  if (!tradutoresNav.has(k)) {
+    const disp = await Translator.availability({ sourceLanguage: de, targetLanguage: para });
+    if (disp === 'unavailable') throw new Error('O navegador não oferece tradução de ' + (IDIOMAS[de] || de) + ' para ' + (IDIOMAS[para] || para) + '.');
+    tradutoresNav.set(k, await Translator.create({
+      sourceLanguage: de, targetLanguage: para,
+      monitor(m) { m.addEventListener('downloadprogress', e => tpStatus('Baixando o modelo de tradução… ' + Math.round(e.loaded * 100) + '%')); }
+    }));
+  }
+  return tradutoresNav.get(k).translate(txt);
+}
+async function traduzirMyMemory(txt, de, para) {
+  const alvo = { pt: 'pt-BR', zh: 'zh-CN' }[para] || para;
+  let url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(txt) + '&langpair=' + encodeURIComponent(de + '|' + alvo);
+  if (cfgTrad.email) url += '&de=' + encodeURIComponent(cfgTrad.email);
+  const r = await fetch(url);
+  const j = await r.json().catch(() => null);
+  const t = j && j.responseData && j.responseData.translatedText;
+  if (!r.ok || !j || Number(j.responseStatus) !== 200 || !t || /MYMEMORY WARNING/i.test(t)) {
+    const limite = r.status === 429 || /WARNING|quota/i.test(JSON.stringify(j || ''));
+    throw new Error(limite
+      ? 'O limite diário gratuito do MyMemory acabou. Informe um e-mail no painel (aumenta o limite), use o tradutor do navegador ou um servidor LibreTranslate.'
+      : 'Falha na tradução online (' + ((j && j.responseDetails) || r.status) + ').');
+  }
+  const d = document.createElement('textarea'); d.innerHTML = t;   // MyMemory devolve entidades HTML (&#39; etc.)
+  return d.value;
+}
+async function traduzirLibre(txt, de, para) {
+  if (!cfgTrad.url) throw new Error('Informe o endereço do servidor LibreTranslate no painel.');
+  const r = await fetch(cfgTrad.url.replace(/\/+$/, '') + '/translate', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ q: txt, source: de, target: para, format: 'text', api_key: cfgTrad.chave || undefined })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.translatedText) throw new Error(j.error || 'O servidor de tradução respondeu com erro (' + r.status + ').');
+  return j.translatedText;
+}
+function traduzirTrecho(txt, de, para) {
+  if (cfgTrad.motor === 'navegador') return traduzirNavegador(txt, de, para);
+  if (cfgTrad.motor === 'mymemory') return traduzirMyMemory(txt, de, para);
+  if (cfgTrad.motor === 'libre') return traduzirLibre(txt, de, para);
+  throw new Error('Motor de tradução inválido.');
+}
+async function traduzirPagina(n) {
+  const de = origemEfetiva(), para = cfgTrad.destino;
+  if (!de) throw new Error('Não consegui detectar o idioma do livro. Escolha o idioma do livro no painel do tradutor.');
+  const texto = (textos[n] || '').trim();
+  if (!texto) return '';
+  if (de === para) return texto;
+  const chave = [livroAtual, n, de, para, cfgTrad.motor].join('|');
+  if (tradCache.has(chave)) return tradCache.get(chave);
+  const saida = [];
+  for (const parte of dividirTexto(texto, 450)) saida.push(await traduzirTrecho(parte, de, para));
+  const r = saida.join(' ').replace(/\s+/g, ' ').trim();
+  tradCache.set(chave, r);
+  return r;
+}
+
+/* --- painel --- */
+async function traduzirVisiveis() {
+  if (!pf || traduzindo) return;
+  traduzindo = true; _el('tpTraduzir').disabled = true;
+  try {
+    const blocos = [];
+    for (const n of paginasVisiveis().filter(n => n < textos.length)) {
+      tpStatus('Traduzindo a página ' + (n + 1) + '…');
+      const t = await traduzirPagina(n);
+      blocos.push('<h4>Página ' + (n + 1) + '</h4><p>' + escHtml(t || '(sem texto nesta página — pode ser só uma imagem)') + '</p>');
+    }
+    _el('tpTexto').innerHTML = blocos.join('');
+    tpStatus('');
+  } catch (e) { tpStatus('⚠ ' + e.message); }
+  traduzindo = false; _el('tpTraduzir').disabled = false;
+  if (pendente) { pendente = false; traduzirVisiveis(); }
+}
+function atualizarDetectado() {
+  _el('tpDetectado').textContent = idiomaLivro ? 'Detectado: ' + (IDIOMAS[idiomaLivro] || idiomaLivro) : 'Idioma não detectado automaticamente.';
+  const difere = origemEfetiva() && origemEfetiva() !== cfgTrad.destino;
+  _el('tradBtn').textContent = difere ? '🌐 ' + origemEfetiva().toUpperCase() + '→' + cfgTrad.destino.toUpperCase() : '🌐';
+}
+function aoVirarPagina() {
+  if (cfgTrad.auto && _el('tradPainel').classList.contains('on')) { if (traduzindo) pendente = true; else traduzirVisiveis(); }
+}
+async function aoCarregarLivro(id) {
+  livroAtual = id; idiomaLivro = null; tradCache = new Map();
+  _el('tpTexto').innerHTML = ''; tpStatus('');
+  idiomaLivro = await detectarIdioma(textos.filter(t => t.trim()).slice(0, 6).join(' '));
+  atualizarDetectado();
+}
+function mostrarTextoNarrador(txt) {
+  narradorEl.classList.add('texto');
+  narradorEl.textContent = txt;
+  narradorEl.style.display = 'block'; narradorEl.style.top = 'auto';
+  narradorEl.style.bottom = 'calc(env(safe-area-inset-bottom, 0px) + 16px)';
+  marcaEl.innerHTML = '';
+}
+(function iniciarPainelTradutor() {
+  const opcoes = Object.entries(IDIOMAS).map(([c, n]) => '<option value="' + c + '">' + n + '</option>').join('');
+  _el('tpOrigem').innerHTML = '<option value="auto">Detectar automaticamente</option>' + opcoes;
+  _el('tpDestino').innerHTML = opcoes;
+  const dicas = {
+    navegador: 'Grátis, sem limite e funciona offline depois de baixar o modelo. Precisa do Chrome 138 ou mais novo, no computador.',
+    mymemory: 'Grátis, mas com limite diário (cerca de 5.000 caracteres sem e-mail; mais com e-mail). Bom para trechos curtos.',
+    libre: 'Use o seu próprio servidor LibreTranslate (ex.: http://localhost:5000) para traduzir sem limite.'
+  };
+  const aplicar = () => {
+    _el('tpOrigem').value = cfgTrad.origem; _el('tpDestino').value = cfgTrad.destino; _el('tpMotor').value = cfgTrad.motor;
+    _el('tpEmail').value = cfgTrad.email; _el('tpUrl').value = cfgTrad.url; _el('tpChave').value = cfgTrad.chave;
+    _el('tpAuto').checked = cfgTrad.auto; _el('tpNarrar').checked = cfgTrad.narrar;
+    _el('tpDica').textContent = dicas[cfgTrad.motor] || '';
+    _el('tpMy').style.display = cfgTrad.motor === 'mymemory' ? 'block' : 'none';
+    _el('tpLibre').style.display = cfgTrad.motor === 'libre' ? 'block' : 'none';
+    atualizarDetectado();
+  };
+  const ligar = (id, campo, tipo) => _el(id).addEventListener('change', () => {
+    cfgTrad[campo] = tipo === 'bool' ? _el(id).checked : _el(id).value.trim();
+    salvarCfgTrad(); aplicar();
+  });
+  ligar('tpOrigem', 'origem'); ligar('tpDestino', 'destino'); ligar('tpMotor', 'motor');
+  ligar('tpEmail', 'email'); ligar('tpUrl', 'url'); ligar('tpChave', 'chave');
+  ligar('tpAuto', 'auto', 'bool'); ligar('tpNarrar', 'narrar', 'bool');
+  _el('tradBtn').onclick = () => { _el('tradPainel').classList.toggle('on'); if (_el('tradPainel').classList.contains('on') && cfgTrad.auto) aoVirarPagina(); };
+  _el('tpFechar').onclick = () => _el('tradPainel').classList.remove('on');
+  _el('tpTraduzir').onclick = traduzirVisiveis;
+  aplicar();
+})();
+/* ---------- fim do tradutor ---------- */
+
+/* --- armazenamento das marcações (servidor) --- */
+async function lerMarcasSalvas(id) { const r = await fetch('/api/marcas/' + id); return r.ok ? (await r.json()).marcas : []; }
+function gravarMarcasSalvas(id, lista) {
+  fetch('/api/marcas/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ marcas: lista }) }).catch(() => {});
+}
+
+/* ---------- Marcações (marca-texto) ---------- */
+const CORES_MARCA = { amarelo: 'rgba(255,230,0,.55)', verde: 'rgba(90,230,90,.5)', rosa: 'rgba(255,110,200,.5)', azul: 'rgba(80,200,255,.5)', narrado: 'rgba(255,165,0,.35)' };
+let marcas = [], marcasLivro = null, corMarca = 'amarelo', modoMarcar = false, borracha = false, arrasto = null, salvarMarcasT = null;
+let marcarNarracao = false;
+try { marcarNarracao = localStorage.getItem('duranki_marcar_narracao') === '1'; } catch (e) {}
+const marcasEl = _el('marcasUsuario'), previaEl = _el('previaMarca'), capaMarcarEl = _el('capaMarcar');
+const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const painelAberto = id => _el(id).classList.contains('on');
+function agendarSalvarMarcas() { clearTimeout(salvarMarcasT); salvarMarcasT = setTimeout(() => gravarMarcasSalvas(marcasLivro, marcas), 500); }
+async function aoCarregarMarcas(id) {
+  marcasLivro = id; marcas = [];
+  try { const l = await lerMarcasSalvas(id); if (Array.isArray(l)) marcas = l; } catch (e) {}
+  desenharMarcas(); atualizarListaMarcas();
+}
+function geoPag(n) {
+  const g = geometriaPagina(n), lay = layouts[n];
+  return g && lay ? { left: g.left, top: g.top, k: g.pw / lay.w, lay } : null;
+}
+function desenharRects(alvo, g, rects, cor) {   // rects em frações da página (fx, fy, fw, fh)
+  for (const r of rects) {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;mix-blend-mode:multiply;border-radius:2px;pointer-events:none;background:' + cor +
+      ';left:' + (g.left + r.fx * g.lay.w * g.k) + 'px;top:' + (g.top + r.fy * g.lay.h * g.k) + 'px;width:' + (r.fw * g.lay.w * g.k) + 'px;height:' + (r.fh * g.lay.h * g.k) + 'px;';
+    alvo.appendChild(d);
+  }
+}
+function limparMarcasTela() { marcasEl.innerHTML = ''; }
+function desenharMarcas() {
+  marcasEl.innerHTML = '';
+  if (!pf || estadoFlip !== 'read') return;
+  for (const n of paginasVisiveis()) {
+    const g = geoPag(n); if (!g) continue;
+    for (const m of marcas) if (m.pagina === n) desenharRects(marcasEl, g, m.rects, CORES_MARCA[m.cor] || CORES_MARCA.amarelo);
+  }
+}
+const fracao = (lay, r) => ({ fx: r.x / lay.w, fy: r.y / lay.h, fw: r.w / lay.w, fh: r.h / lay.h });
+
+/* seleção por arrasto, na ordem de leitura */
+function pontoNaPagina(sx, sy) {
+  let melhor = null;
+  for (const n of paginasVisiveis()) {
+    const g = geoPag(n); if (!g) continue;
+    const w = g.lay.w * g.k, h = g.lay.h * g.k;
+    const d = Math.hypot(Math.max(g.left - sx, 0, sx - (g.left + w)), Math.max(g.top - sy, 0, sy - (g.top + h)));
+    if (!melhor || d < melhor.d) melhor = { d, n, x: Math.max(0, Math.min((sx - g.left) / g.k, g.lay.w)), y: Math.max(0, Math.min((sy - g.top) / g.k, g.lay.h)) };
+  }
+  return melhor;
+}
+function itemMaisPerto(n, x, y) {
+  let best = -1, bd = Infinity;
+  layouts[n].itens.forEach((it, i) => {
+    const dx = Math.max(it.x - x, 0, x - (it.x + it.w)), dy = Math.max(it.y - y, 0, y - (it.y + it.h));
+    const d = Math.hypot(dx, dy * 1.5);
+    if (d < bd) { bd = d; best = i; }
+  });
+  return best;
+}
+function selecaoEntre(p1, p2) {
+  if (!p1 || !p2 || !layouts[p1.n] || !layouts[p2.n]) return [];
+  const A = { ...p1, i: itemMaisPerto(p1.n, p1.x, p1.y) }, B = { ...p2, i: itemMaisPerto(p2.n, p2.x, p2.y) };
+  if (A.i < 0 || B.i < 0) return [];
+  const trocar = A.n > B.n || (A.n === B.n && (A.i > B.i || (A.i === B.i && A.x > B.x)));
+  const ini = trocar ? B : A, fim = trocar ? A : B, saida = [];
+  for (const n of paginasVisiveis()) {
+    if (n < ini.n || n > fim.n || !layouts[n]) continue;
+    const its = layouts[n].itens, rects = [], partes = [];
+    const i0 = n === ini.n ? ini.i : 0, i1 = n === fim.n ? fim.i : its.length - 1;
+    for (let i = i0; i <= i1; i++) {
+      const it = its[i]; if (it.w < 2) continue;
+      let a = 0, b = 1;
+      if (n === ini.n && i === ini.i) a = Math.max(0, Math.min(1, (ini.x - it.x) / it.w));
+      if (n === fim.n && i === fim.i) b = Math.max(0, Math.min(1, (fim.x - it.x) / it.w));
+      if (b <= a) continue;
+      rects.push({ x: it.x + it.w * a, y: it.y, w: it.w * (b - a), h: it.h });
+      const len = it.fim - it.ini;
+      partes.push((textos[n] || '').slice(it.ini + Math.round(len * a), it.ini + Math.round(len * b)).trim());
+    }
+    if (rects.length) saida.push({ pagina: n, rects, texto: partes.filter(Boolean).join(' ') });
+  }
+  return saida;
+}
+function desenharPrevia(sel) {
+  previaEl.innerHTML = '';
+  for (const s of sel) { const g = geoPag(s.pagina); if (g) desenharRects(previaEl, g, s.rects.map(r => fracao(g.lay, r)), CORES_MARCA[corMarca]); }
+}
+function adicionarMarca(s) {
+  const lay = layouts[s.pagina];
+  marcas.push({ id: novoId(), pagina: s.pagina, cor: corMarca, texto: s.texto, em: Date.now(), rects: s.rects.map(r => fracao(lay, r)) });
+  desenharMarcas(); atualizarListaMarcas(); agendarSalvarMarcas();
+}
+function apagarMarcaEm(sx, sy) {
+  for (const n of paginasVisiveis()) {
+    const g = geoPag(n); if (!g) continue;
+    for (let i = marcas.length - 1; i >= 0; i--) {
+      const m = marcas[i]; if (m.pagina !== n) continue;
+      const dentro = m.rects.some(r => {
+        const l = g.left + r.fx * g.lay.w * g.k, t = g.top + r.fy * g.lay.h * g.k;
+        return sx >= l && sx <= l + r.fw * g.lay.w * g.k && sy >= t && sy <= t + r.fh * g.lay.h * g.k;
+      });
+      if (dentro) { marcas.splice(i, 1); desenharMarcas(); atualizarListaMarcas(); agendarSalvarMarcas(); return; }
+    }
+  }
+}
+/* marcação automática do trecho narrado */
+function marcarNarrado(n, ini, fim) {
+  const lay = layouts[n]; if (!lay) return;
+  if (marcas.some(m => m.auto && m.pagina === n && m.ini === ini && m.fim === fim)) return;
+  const rs = retangulosChunk(n, ini, fim); if (!rs.length) return;
+  marcas.push({ id: novoId(), pagina: n, cor: 'narrado', auto: true, ini, fim, texto: (textos[n] || '').slice(ini, fim).trim(), em: Date.now(), rects: rs.map(r => fracao(lay, r)) });
+  desenharMarcas(); atualizarListaMarcas(); agendarSalvarMarcas();
+}
+
+/* modo marca-texto */
+function posCapaMarcar() {
+  const cv = contLupa.querySelector('canvas'); if (!cv) return;
+  const r = cv.getBoundingClientRect();
+  Object.assign(capaMarcarEl.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+}
+function setModoMarcar(on) {
+  modoMarcar = !!on && !!pf;
+  capaMarcarEl.style.display = modoMarcar ? 'block' : 'none';
+  _el('barraMarcas').style.display = modoMarcar ? 'flex' : 'none';
+  _el('marcarBtn').style.opacity = modoMarcar ? 1 : 0.8;
+  if (modoMarcar) { esconderLente(); posCapaMarcar(); }
+  previaEl.innerHTML = ''; arrasto = null;
+}
+function atualizarBarraMarcas() {
+  document.querySelectorAll('#barraMarcas .cor').forEach(b => b.classList.toggle('on', !borracha && b.dataset.cor === corMarca));
+  _el('bmBorracha').classList.toggle('on', borracha);
+}
+
+/* lista de marcações */
+function atualizarListaMarcas() {
+  if (!painelAberto('marcasPainel')) return;
+  const manuais = marcas.filter(m => !m.auto).sort((a, b) => a.pagina - b.pagina || a.em - b.em);
+  const auto = {};
+  marcas.filter(m => m.auto).forEach(m => { auto[m.pagina] = (auto[m.pagina] || 0) + 1; });
+  let h = '';
+  for (const m of manuais) {
+    h += '<div class="mp-item"><span class="mp-cor" style="background:' + (CORES_MARCA[m.cor] || CORES_MARCA.amarelo).replace(/,\.\d+\)/, ',1)') + '"></span><div class="mp-t"><b>Página ' + (m.pagina + 1) + '</b> ' +
+      escHtml((m.texto || '').slice(0, 160)) + '</div><button data-ir="' + m.pagina + '">Ir</button><button data-del="' + escHtml(m.id) + '" title="Apagar">🗑</button></div>';
+  }
+  for (const n of Object.keys(auto).map(Number).sort((a, b) => a - b)) {
+    h += '<div class="mp-item"><span class="mp-cor" style="background:rgb(255,165,0)"></span><div class="mp-t"><b>Página ' + (n + 1) + '</b> narrado (' + auto[n] + (auto[n] === 1 ? ' trecho' : ' trechos') + ')</div><button data-ir="' + n + '">Ir</button><button data-delpag="' + n + '" title="Apagar">🗑</button></div>';
+  }
+  _el('mpLista').innerHTML = h || '<small>Nenhuma marcação ainda.</small>';
+}
+function exportarMarcas() {
+  const manuais = marcas.filter(m => !m.auto).sort((a, b) => a.pagina - b.pagina || a.em - b.em);
+  const nomes = { amarelo: 'amarelo', verde: 'verde', rosa: 'rosa', azul: 'azul' };
+  const txt = (document.title || 'Livro') + '\nMinhas marcações\n\n' + (manuais.map(m => 'Página ' + (m.pagina + 1) + ' [' + (nomes[m.cor] || m.cor) + ']: ' + m.texto).join('\n\n') || '(nenhuma marcação)') + '\n';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
+  a.download = 'marcacoes.txt'; document.body.appendChild(a); a.click(); a.remove();
+}
+function fecharPaineisLaterais(exceto) {
+  ['tradPainel', 'marcasPainel', 'abPainel'].forEach(id => { const e = document.getElementById(id); if (e && id !== exceto) e.classList.remove('on'); });
+}
+(function iniciarMarcas() {
+  _el('mpNarracao').checked = marcarNarracao;
+  _el('mpNarracao').addEventListener('change', () => {
+    marcarNarracao = _el('mpNarracao').checked;
+    try { localStorage.setItem('duranki_marcar_narracao', marcarNarracao ? '1' : '0'); } catch (e) {}
+  });
+  _el('marcarBtn').onclick = () => { if (!pf) return; setModoMarcar(!modoMarcar); atualizarBarraMarcas(); };
+  _el('marcasBtn').onclick = () => {
+    const abrir = !painelAberto('marcasPainel');
+    fecharPaineisLaterais(abrir ? 'marcasPainel' : null);
+    _el('marcasPainel').classList.toggle('on', abrir);
+    atualizarListaMarcas();
+  };
+  _el('tradBtn').addEventListener('click', () => { if (painelAberto('tradPainel')) fecharPaineisLaterais('tradPainel'); });
+  _el('mpFechar').onclick = () => _el('marcasPainel').classList.remove('on');
+  _el('mpExportar').onclick = exportarMarcas;
+  _el('mpLimparNarradas').onclick = () => { marcas = marcas.filter(m => !m.auto); desenharMarcas(); atualizarListaMarcas(); agendarSalvarMarcas(); };
+  _el('mpLista').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.ir !== undefined && pf) pf.turnToPage(Number(b.dataset.ir));
+    if (b.dataset.del) marcas = marcas.filter(m => m.id !== b.dataset.del);
+    if (b.dataset.delpag !== undefined) marcas = marcas.filter(m => !(m.auto && m.pagina === Number(b.dataset.delpag)));
+    if (b.dataset.del || b.dataset.delpag !== undefined) { desenharMarcas(); atualizarListaMarcas(); agendarSalvarMarcas(); }
+  });
+  document.querySelectorAll('#barraMarcas .cor').forEach(b => b.addEventListener('click', () => { corMarca = b.dataset.cor; borracha = false; atualizarBarraMarcas(); }));
+  _el('bmBorracha').onclick = () => { borracha = !borracha; atualizarBarraMarcas(); };
+  _el('bmAnt').onclick = () => pf && pf.flipPrev();
+  _el('bmProx').onclick = () => pf && pf.flipNext();
+  _el('bmOk').onclick = () => setModoMarcar(false);
+  capaMarcarEl.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { capaMarcarEl.setPointerCapture(e.pointerId); } catch (x) {}
+    const p = pontoNaPagina(e.clientX, e.clientY);
+    arrasto = p ? { p, x0: e.clientX, y0: e.clientY, moveu: false } : null;
+  });
+  capaMarcarEl.addEventListener('pointermove', e => {
+    if (!arrasto) return;
+    if (Math.hypot(e.clientX - arrasto.x0, e.clientY - arrasto.y0) > 5) arrasto.moveu = true;
+    if (arrasto.moveu && !borracha) desenharPrevia(selecaoEntre(arrasto.p, pontoNaPagina(e.clientX, e.clientY)));
+  });
+  capaMarcarEl.addEventListener('pointerup', e => {
+    if (!arrasto) return;
+    const a = arrasto; arrasto = null; previaEl.innerHTML = '';
+    if (!a.moveu) { if (borracha) apagarMarcaEm(e.clientX, e.clientY); return; }
+    if (borracha) return;
+    for (const s of selecaoEntre(a.p, pontoNaPagina(e.clientX, e.clientY))) adicionarMarca(s);
+  });
+  addEventListener('resize', () => setTimeout(() => { desenharMarcas(); if (modoMarcar) posCapaMarcar(); }, 300));
+  atualizarBarraMarcas();
+})();
+/* ---------- fim das marcações ---------- */
+
+/* ---------- Audiobook (versões de computador) ---------- */
+let abTimer = null;
+const abStatus = t => { _el('abStatus').textContent = t || ''; };
+async function abCapacidades() {
+  let c = null;
+  try { c = await (await fetch('/api/audiobook/capacidades')).json(); } catch (e) {}
+  let msg = '';
+  if (!c || c.erro) msg = 'Não foi possível consultar o servidor.';
+  else { if (!c.motor) msg += c.dica_motor + ' '; if (!c.ffmpeg) msg += c.dica_ffmpeg; }
+  _el('abCap').textContent = msg || 'Tudo pronto: voz do sistema e ffmpeg encontrados.';
+  const f = _el('abFormato');
+  [...f.options].forEach(o => { o.disabled = !!c && !c.ffmpeg && o.value !== 'wav'; });
+  if (c && !c.ffmpeg && f.value !== 'wav') f.value = 'wav';
+  _el('abGerar').disabled = !c || !c.motor;
+}
+function abPintar(s) {
+  const barra = _el('abBarra'), res = _el('abResultado');
+  barra.style.width = (s.total ? Math.round(s.feito / s.total * 100) : 0) + '%';
+  abStatus(s.mensagem || '');
+  _el('abCancelar').style.display = s.estado === 'gerando' ? 'block' : 'none';
+  _el('abGerar').disabled = s.estado === 'gerando';
+  if (s.estado === 'pronto') {
+    barra.style.width = '100%';
+    res.innerHTML = '<p><a href="/audiobooks/' + encodeURIComponent(s.arquivo) + '" download>⬇ Baixar ' + escHtml(s.arquivo) + '</a></p><small>O arquivo também fica salvo na pasta “audiobooks”, dentro da pasta de dados do programa.</small>';
+  } else res.innerHTML = '';
+}
+async function abAcompanhar() {
+  clearInterval(abTimer);
+  const ler = async () => {
+    let s = null;
+    try { s = await (await fetch('/api/audiobook/' + livroAtual + '/estado')).json(); } catch (e) { return; }
+    if (!s || s.estado === 'nenhum') { clearInterval(abTimer); return; }
+    abPintar(s);
+    if (s.estado !== 'gerando') clearInterval(abTimer);
+  };
+  await ler();
+  abTimer = setInterval(ler, 1500);
+}
+async function abGerar() {
+  if (!textos.some(t => t.trim())) { abStatus('Este PDF não tem texto selecionável (parece escaneado).'); return; }
+  const total = textos.length;
+  const de = Math.max(1, parseInt(_el('abDe').value, 10) || 1), ate = Math.min(total, parseInt(_el('abAte').value, 10) || total);
+  if (de > ate) { abStatus('Intervalo de páginas inválido.'); return; }
+  _el('abGerar').disabled = true; _el('abResultado').innerHTML = ''; _el('abBarra').style.width = '0%';
+  try {
+    const pagsTexto = textos.map((t, i) => (i + 1 >= de && i + 1 <= ate) ? t : '');
+    let idioma = origemEfetiva() || 'pt';
+    if (cfgTrad.narrar) {
+      idioma = cfgTrad.destino;
+      for (let n = de - 1; n < ate; n++) { abStatus('Traduzindo a página ' + (n + 1) + ' de ' + ate + '…'); pagsTexto[n] = await traduzirPagina(n); }
+    }
+    abStatus('Enviando o livro para o gerador…');
+    try {   // a 1ª página (em boa resolução) vira a capa do MP4/MP3
+      const blob = await (await fetch(paginas[0])).blob();
+      await fetch('/api/capa/' + livroAtual, { method: 'POST', body: blob });
+    } catch (e) {}
+    const r = await fetch('/api/audiobook/' + livroAtual, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paginas: pagsTexto, idioma, velocidade: parseFloat(_el('abVel').value), formato: _el('abFormato').value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.erro || 'Erro ao iniciar a geração.');
+    abAcompanhar();
+  } catch (e) { abStatus('⚠ ' + e.message); _el('abGerar').disabled = false; }
+}
+(function iniciarAudiobook() {
+  _el('abBtn').onclick = () => {
+    const abrir = !painelAberto('abPainel');
+    fecharPaineisLaterais(abrir ? 'abPainel' : null);
+    _el('abPainel').classList.toggle('on', abrir);
+    if (abrir) {
+      _el('abAte').value = textos.length || '';
+      _el('abIdioma').textContent = IDIOMAS[cfgTrad.narrar ? cfgTrad.destino : (origemEfetiva() || 'pt')] || '—';
+      abCapacidades(); if (livroAtual) abAcompanhar();
+    }
+  };
+  _el('abFechar').onclick = () => _el('abPainel').classList.remove('on');
+  _el('abGerar').onclick = abGerar;
+  _el('abCancelar').onclick = () => fetch('/api/audiobook/' + livroAtual + '/cancelar', { method: 'POST' });
+})();
+/* ---------- fim do audiobook ---------- */
+
+
+setInterval(() => fetch('/api/ping').catch(() => {}), 15000); fetch('/api/ping').catch(() => {});   // avisa que a janela está aberta
+iniciar().catch(e => { status.style.display = 'flex'; status.textContent = 'Erro ao abrir o PDF: ' + e.message; });
+</script>
+</body>
+</html>

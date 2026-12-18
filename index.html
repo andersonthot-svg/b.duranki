@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="author" content="Francisco Anderson Ferreira Mendes">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biblioteca Duranki</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root { --bg:#f6f1e7; --card:#fffdf8; --ink:#2b2118; --muted:#7a6a58; --accent:#7b3f1d; --line:#e3d8c4; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1d1814; --card:#272019; --ink:#f1e8da; --muted:#b3a38f; --accent:#d9985f; --line:#3b3128; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Georgia, "Times New Roman", serif; background:var(--bg); color:var(--ink); }
+  header { padding:28px 24px 8px; max-width:1100px; margin:0 auto; }
+  h1 { margin:0; font-size:2rem; letter-spacing:.5px; color:var(--accent); }
+  header p { margin:4px 0 0; color:var(--muted); }
+  main { max-width:1100px; margin:0 auto; padding:16px 24px 48px; }
+  .bar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px; }
+  input[type=text] { flex:1; min-width:200px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); font:inherit; }
+  button { padding:10px 16px; border:0; border-radius:8px; background:var(--accent); color:#fff; font:inherit; cursor:pointer; }
+  button.sec { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  button:disabled { opacity:.5; cursor:wait; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:22px; }
+  .livro { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; display:flex; flex-direction:column; gap:6px; }
+  .capa { width:100%; aspect-ratio:2/3; object-fit:cover; display:block; border-radius:3px 9px 9px 3px; background:linear-gradient(135deg,var(--accent),#3d1f0e); box-shadow:-3px 5px 14px rgba(0,0,0,.35), inset 5px 0 7px rgba(0,0,0,.2); cursor:pointer; transition:transform .15s; }
+  .capa:hover { transform:translateY(-3px) scale(1.02); }
+  .capa.ph { display:flex; align-items:flex-end; padding:12px; color:#fff; font-weight:bold; line-height:1.2; overflow:hidden; box-sizing:border-box; }
+  .livro small { color:var(--muted); }
+  .acoes { display:flex; gap:8px; margin-top:auto; padding-top:8px; }
+  .acoes button { padding:7px 12px; font-size:.9rem; }
+  .vazio { color:var(--muted); padding:40px 0; text-align:center; }
+  dialog { border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); padding:22px; width:min(440px,92vw); }
+  dialog::backdrop { background:rgba(0,0,0,.5); }
+  dialog label { display:block; margin:10px 0 4px; font-size:.9rem; color:var(--muted); }
+  dialog input[type=text] { width:100%; }
+  .rodape { display:flex; justify-content:flex-end; gap:8px; margin-top:18px; }
+  #msg { margin:8px 0 0; color:var(--accent); min-height:1.2em; }
+  dialog input[type=text], dialog input[type=password] { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
+  .abas { display:flex; gap:6px; margin-bottom:6px; }
+  .abas .aba { flex:1; background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  .abas .aba.on { background:var(--accent); color:#fff; }
+  #aErro { color:#c0392b; min-height:1.3em; margin:10px 0 0; font-size:.9rem; }
+  #barraUsuario { display:none; justify-content:flex-end; align-items:center; gap:10px; padding:calc(env(safe-area-inset-top, 0px) + 10px) 16px 0; max-width:1100px; margin:0 auto; color:var(--muted); }
+  #barraUsuario strong { color:var(--ink); }
+  #barraUsuario button { padding:5px 12px; font-size:.85rem; }
+  .prog { height:5px; background:var(--line); border-radius:3px; overflow:hidden; margin-top:4px; }
+  .prog i { display:block; height:100%; background:var(--accent); }
+  /* Imagem de fundo da tela inicial */
+  html { background:var(--bg); }
+  body { background:transparent; }
+  body::before { content:''; position:fixed; inset:0; z-index:-1; background:linear-gradient(rgba(18,12,9,.55), rgba(18,12,9,.82)), url('fundo.jpg') center 35% / cover no-repeat; }
+  header h1 { color:#f0c987; text-shadow:0 2px 10px rgba(0,0,0,.75); }
+  header p, #barraUsuario, .vazio, #msg { color:#eadcc6; text-shadow:0 1px 6px rgba(0,0,0,.8); }
+  #barraUsuario strong { color:#fff; }
+  #rodape { max-width:1100px; margin:0 auto; padding:6px 16px calc(env(safe-area-inset-bottom, 0px) + 90px); text-align:center; font-size:.85rem; line-height:1.6; color:#eadcc6; text-shadow:0 1px 6px rgba(0,0,0,.85); }
+  #rodape a { color:#f0c987; text-decoration:none; white-space:nowrap; }
+  #rodape a:hover { text-decoration:underline; }
+  #rodape strong { color:#fff; }
+  .credito { margin:12px 0 0; text-align:center; font-size:.78rem; color:var(--muted); }
+</style>
+</head>
+<body>
+<div id="barraUsuario"><span>👤 <strong id="uNome"></strong></span><button class="sec" id="btnSair">Sair</button></div>
+<header>
+  <h1>📚 Biblioteca Duranki</h1>
+  <p>Seu acervo de livros em PDF, com leitura em folheio.</p>
+</header>
+<main>
+  <div class="bar">
+    <input type="text" id="busca" placeholder="Buscar por título, autor ou categoria…">
+    <button id="btnAdd">+ Adicionar livro</button>
+    <button class="sec" id="btnSync" title="Cadastra PDFs que já estão na pasta de livros">Sincronizar pasta</button>
+  </div>
+  <div id="msg"></div>
+  <div class="grid" id="grid"></div>
+</main>
+<footer id="rodape">
+  Sistema criado por <strong>Francisco Anderson Ferreira Mendes</strong><br>
+  ✉ <a href="mailto:andersonthot@gmail.com">andersonthot@gmail.com</a> &nbsp;·&nbsp; 📱 <a href="tel:+5585989625841">(85) 98962-5841</a>
+</footer>
+
+<dialog id="dlg">
+  <h2 style="margin-top:0">Adicionar livro</h2>
+  <label>Arquivo PDF</label>
+  <input type="file" id="fArq" accept="application/pdf,.pdf">
+  <label>Título</label>
+  <input type="text" id="fTit" placeholder="(usa o nome do arquivo se vazio)">
+  <label>Autor</label>
+  <input type="text" id="fAut">
+  <label>Categoria</label>
+  <input type="text" id="fCat">
+  <div class="rodape">
+    <button class="sec" id="fCancel">Cancelar</button>
+    <button id="fSalvar">Salvar</button>
+  </div>
+</dialog>
+
+<dialog id="dlgAuth">
+  <h2 style="margin-top:0">📚 Biblioteca Duranki</h2>
+  <div class="abas">
+    <button type="button" class="aba on" id="abaEntrar">Entrar</button>
+    <button type="button" class="aba" id="abaCriar">Criar conta</button>
+  </div>
+  <div id="gNome" style="display:none"><label>Nome completo</label><input type="text" id="aNome" autocomplete="name" maxlength="80"></div>
+  <label>Login</label>
+  <input type="text" id="aLogin" autocomplete="username" maxlength="30" autocapitalize="none" spellcheck="false">
+  <label>Senha</label>
+  <input type="password" id="aSenha" autocomplete="current-password">
+  <div id="gConf" style="display:none"><label>Confirmar senha</label><input type="password" id="aConf" autocomplete="new-password"></div>
+  <p id="aErro"></p>
+  <p class="credito">Criado por Francisco Anderson Ferreira Mendes</p>
+  <div class="rodape"><button id="aOk">Entrar</button></div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const msg = t => { $('msg').textContent = t || ''; };
+
+let gerandoCapas = false; const capaFalhou = new Set();
+async function capaDe(url) {
+  if (!window.pdfjsLib) throw new Error('pdf.js indisponível');
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const pdf = await pdfjsLib.getDocument(url).promise;
+  const page = await pdf.getPage(1);
+  const vp = page.getViewport({ scale: 480 / page.getViewport({ scale: 1 }).width });
+  const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85));
+}
+// Gera a capa (1ª página do PDF) dos livros que ainda não têm e guarda na pasta "capas".
+async function garantirCapas(livros) {
+  if (gerandoCapas) return; gerandoCapas = true; let mudou = false;
+  for (const l of livros) {
+    if (l.tem_capa || capaFalhou.has(l.id)) continue;
+    try {
+      const blob = await capaDe('/pdf/' + l.id);
+      const r = await fetch('/api/capa/' + l.id, { method: 'POST', body: blob });
+      if (!r.ok) throw new Error('falha ao salvar a capa');
+      mudou = true;
+    } catch (e) { capaFalhou.add(l.id); }
+  }
+  gerandoCapas = false; if (mudou) carregar();
+}
+
+async function carregar() {
+  const r = await fetch('/api/livros?q=' + encodeURIComponent($('busca').value));
+  if (r.status === 401) return mostrarAuth();
+  const livros = await r.json();
+  $('grid').innerHTML = livros.length ? livros.map(l => `
+    <div class="livro">
+      ${l.tem_capa ? `<img class="capa" src="/capa/${l.id}?v=${l.tem_capa}" alt="Capa de ${esc(l.titulo)}" onclick="abrir(${l.id})">` : `<div class="capa ph" onclick="abrir(${l.id})">${esc(l.titulo)}</div>`}
+      <strong>${esc(l.titulo)}</strong>
+      <small>${esc(l.autor || 'Autor não informado')}${l.categoria ? ' · ' + esc(l.categoria) : ''}</small>
+      ${l.pagina > 0 && l.total_paginas ? `<small>Parou na página ${l.pagina + 1} de ${l.total_paginas}</small><div class="prog"><i style="width:${Math.round((l.pagina + 1) / l.total_paginas * 100)}%"></i></div>` : ''}
+      <div class="acoes">
+        <button onclick="abrir(${l.id})">${l.pagina > 0 ? 'Continuar' : 'Ler'}</button>
+        <button class="sec" onclick="remover(${l.id})">Remover</button>
+      </div>
+    </div>`).join('') : '<div class="vazio" style="grid-column:1/-1">Nenhum livro ainda. Use “Adicionar livro” ou coloque PDFs na pasta e clique em “Sincronizar pasta”.</div>';
+  garantirCapas(livros);
+}
+
+function abrir(id) {
+  window.open('/leitor?id=' + id, '_blank', 'width=1100,height=800');
+}
+
+async function remover(id) {
+  if (!confirm('Remover este livro do catálogo? (o PDF continua na pasta)')) return;
+  await fetch('/api/livros/' + id, { method: 'DELETE' });
+  carregar();
+}
+
+$('busca').addEventListener('input', carregar);
+$('btnAdd').onclick = () => { $('fArq').value = ''; $('fTit').value = ''; $('fAut').value = ''; $('fCat').value = ''; $('dlg').showModal(); };
+$('fCancel').onclick = () => $('dlg').close();
+$('fArq').onchange = () => {
+  const f = $('fArq').files[0];
+  if (f && !$('fTit').value) $('fTit').value = f.name.replace(/\.pdf$/i, '').replace(/_/g, ' ');
+};
+$('fSalvar').onclick = async () => {
+  const f = $('fArq').files[0];
+  if (!f) { alert('Escolha um arquivo PDF.'); return; }
+  $('fSalvar').disabled = true;
+  const qs = new URLSearchParams({ titulo: $('fTit').value, autor: $('fAut').value, categoria: $('fCat').value });
+  try {
+    const r = await fetch('/api/livros?' + qs, { method: 'POST', headers: { 'X-Filename': encodeURIComponent(f.name) }, body: f });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.erro || 'Erro ao salvar');
+    $('dlg').close();
+    await carregar();
+    abrir(j.id);   // abre o livro em nova janela, em formato flip
+  } catch (e) { alert(e.message); }
+  $('fSalvar').disabled = false;
+};
+$('btnSync').onclick = async () => {
+  const r = await fetch('/api/sincronizar', { method: 'POST' });
+  const j = await r.json();
+  msg(j.novos ? `${j.novos} livro(s) novo(s) cadastrado(s).` : 'Nenhum livro novo na pasta.');
+  carregar();
+};
+
+/* ---------- Login / cadastro de usuário ---------- */
+let modoAuth = 'entrar';
+function setModo(m) {
+  modoAuth = m;
+  $('abaEntrar').classList.toggle('on', m === 'entrar'); $('abaCriar').classList.toggle('on', m === 'criar');
+  $('gNome').style.display = $('gConf').style.display = m === 'criar' ? 'block' : 'none';
+  $('aOk').textContent = m === 'criar' ? 'Criar conta' : 'Entrar';
+  $('aSenha').autocomplete = m === 'criar' ? 'new-password' : 'current-password';
+  $('aErro').textContent = '';
+}
+function mostrarAuth() {
+  $('barraUsuario').style.display = 'none';
+  setModo('entrar'); $('aSenha').value = ''; $('aConf').value = '';
+  if (!$('dlgAuth').open) $('dlgAuth').showModal();
+}
+function entrouComo(nome) {
+  $('uNome').textContent = nome;
+  $('barraUsuario').style.display = 'flex';
+  if ($('dlgAuth').open) $('dlgAuth').close();
+  carregar();
+}
+$('dlgAuth').addEventListener('cancel', e => e.preventDefault());   // a janela só fecha ao entrar
+$('abaEntrar').onclick = () => setModo('entrar');
+$('abaCriar').onclick = () => setModo('criar');
+$('aOk').onclick = async () => {
+  const d = { nome: $('aNome').value.trim(), login: $('aLogin').value.trim().toLowerCase(), senha: $('aSenha').value };
+  const falha = t => { $('aErro').textContent = t; };
+  if (modoAuth === 'criar') {
+    if (!d.nome) return falha('Informe seu nome.');
+    if (!/^[a-z0-9._-]{3,30}$/.test(d.login)) return falha('O login deve ter de 3 a 30 caracteres (letras, números, ponto, hífen ou sublinhado).');
+    if (d.senha.length < 6) return falha('A senha deve ter pelo menos 6 caracteres.');
+    if (d.senha !== $('aConf').value) return falha('As senhas não conferem.');
+  } else if (!d.login || !d.senha) return falha('Informe login e senha.');
+  $('aOk').disabled = true;
+  try {
+    const nome = await (modoAuth === 'criar' ? cadastrar(d) : entrar(d));
+    $('aSenha').value = ''; $('aConf').value = '';
+    entrouComo(nome);
+  } catch (e) { falha(e.message); }
+  $('aOk').disabled = false;
+};
+['aNome', 'aLogin', 'aSenha', 'aConf'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('aOk').click(); }));
+$('btnSair').onclick = async () => { try { await sair(); } catch (e) {} mostrarAuth(); };
+
+async function api(url, corpo) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo || {}) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || 'Erro inesperado.');
+  return j;
+}
+const cadastrar = async d => (await api('/api/cadastro', d)).nome;
+const entrar = async d => (await api('/api/login', d)).nome;
+const sair = () => api('/api/logout');
+async function iniciarSessao() {
+  const r = await fetch('/api/eu');
+  if (r.ok) entrouComo((await r.json()).nome); else mostrarAuth();
+}
+addEventListener('focus', () => { if (!$('dlgAuth').open) carregar(); });   // atualiza o progresso ao voltar do leitor
+setInterval(() => fetch('/api/ping').catch(() => {}), 15000); fetch('/api/ping').catch(() => {});   // avisa que a janela está aberta
+iniciarSessao();
+</script>
+</body>
+</html>
